@@ -1,0 +1,2869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risk Quest: Trading Floor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #fff;
+            margin: 0;
+            padding: 10px;
+            overflow: hidden;
+        }
+        
+        body.fullscreen {
+            padding: 0;
+        }
+        
+        #game-container {
+            width: 640px;
+            max-width: 100%;
+            background: #000;
+            border: 3px solid #555;
+            box-shadow: 0 0 20px rgba(0,255,0,0.3);
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+        }
+
+        body.fullscreen #game-container {
+            width: 100vw;
+            height: 100vh;
+            max-width: 100vw;
+            max-height: 100vh;
+            border: none;
+        }
+        
+        #game-screen {
+            width: 100%;
+            aspect-ratio: 640 / 400;
+            background: #1a1a2e;
+            position: relative;
+            overflow: hidden;
+            cursor: crosshair;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: flex;
+        }
+
+        body.fullscreen #game-screen {
+            flex: 1;
+            aspect-ratio: unset;
+            height: calc(100vh - 180px);
+        }
+
+        #game-canvas-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            display: block;
+        }
+        
+        .hotspot {
+            position: absolute;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: border-color 0.2s;
+        }
+        
+        .hotspot:hover {
+            border: 2px solid rgba(255, 255, 0, 0.5);
+        }
+
+        .hotspot.picked-up {
+            display: none;
+            pointer-events: none;
+        }
+        
+        #dialogue-box {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid #0f0;
+            padding: 10px 10px 40px 10px;
+            min-height: 60px;
+            font-size: 14px;
+            line-height: 1.4;
+            display: none;
+            z-index: 60;
+        }
+        
+        #dialogue-box.active {
+            display: block;
+        }
+
+        .close-dialogue-btn {
+            position: absolute;
+            bottom: 8px;
+            right: 10px;
+            background: #0f0;
+            color: #000;
+            border: 2px solid #0f0;
+            padding: 5px 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .close-dialogue-btn:hover {
+            background: #0f0;
+            box-shadow: 0 0 10px rgba(0,255,0,0.5);
+        }
+        
+        #inventory-bar {
+            background: #0a0a0a;
+            border-right: 2px solid #333;
+            width: 120px;
+            min-width: 120px;
+            padding: 10px 5px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            overflow-y: auto;
+            align-content: start;
+        }
+
+        #inventory-title {
+            color: #0f0;
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            border-bottom: 1px solid #333;
+            padding-bottom: 8px;
+            margin-bottom: 5px;
+            grid-column: 1 / -1;
+        }
+        
+        .inventory-item {
+            background: #222;
+            border: 2px solid #444;
+            padding: 4px;
+            font-size: 9px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            word-wrap: break-word;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            min-height: 50px;
+        }
+        
+        .inventory-item canvas {
+            width: 32px;
+            height: 32px;
+            image-rendering: pixelated;
+            display: block;
+        }
+        
+        .inventory-item > div {
+            font-size: 9px;
+            display: none;
+            line-height: 1.2;
+        }
+        
+        .inventory-item.selected > div {
+            display: block;
+        }
+        
+        .inventory-item:hover {
+            border-color: #0f0;
+            background: #333;
+        }
+        
+        .inventory-item.selected {
+            border-color: #ff0;
+            background: #440;
+        }
+        
+        #verb-bar {
+            background: #0a0a0a;
+            padding: 15px;
+            border-top: 2px solid #333;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+            gap: 8px;
+        }
+
+        @media (max-width: 640px) {
+            #verb-bar {
+                grid-template-columns: repeat(3, 1fr);
+                padding: 10px;
+                gap: 6px;
+            }
+            
+            .verb-button {
+                padding: 8px 3px;
+                font-size: 11px;
+            }
+            
+            #inventory-bar {
+                width: 120px;
+                min-width: 120px;
+                padding: 10px 5px;
+            }
+            
+            .inventory-item {
+                font-size: 10px;
+                padding: 6px 4px;
+            }
+            
+            #status-bar {
+                font-size: 11px;
+                padding: 6px 10px;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            #inventory-title {
+                font-size: 10px;
+            }
+        }
+        
+        .verb-button {
+            background: #1a1a2e;
+            border: 2px solid #444;
+            color: #0f0;
+            padding: 10px 5px;
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+        
+        .verb-button:hover {
+            background: #2a2a3e;
+            border-color: #0f0;
+            box-shadow: 0 0 10px rgba(0,255,0,0.3);
+        }
+        
+        .verb-button.selected {
+            background: #0f0;
+            color: #000;
+            border-color: #0f0;
+            font-weight: bold;
+        }
+        
+        #status-bar {
+            background: #000;
+            padding: 8px 15px;
+            border-top: 2px solid #333;
+            font-size: 12px;
+            color: #0f0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .location-label {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #0f0;
+            padding: 5px 10px;
+            font-size: 14px;
+            color: #0f0;
+            font-weight: bold;
+            z-index: 50;
+        }
+
+        .help-button {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #ff0;
+            padding: 5px 12px;
+            font-size: 18px;
+            color: #ff0;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+            z-index: 50;
+        }
+
+        .help-button:hover {
+            background: rgba(255,255,0,0.2);
+            box-shadow: 0 0 10px rgba(255,255,0,0.5);
+        }
+
+        .fullscreen-button {
+            position: absolute;
+            top: 10px;
+            right: 50px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #0ff;
+            padding: 5px 12px;
+            font-size: 18px;
+            color: #0ff;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+            z-index: 50;
+        }
+
+        .fullscreen-button:hover {
+            background: rgba(0,255,255,0.2);
+            box-shadow: 0 0 10px rgba(0,255,255,0.5);
+        }
+
+        .restart-button {
+            position: absolute;
+            top: 10px;
+            right: 90px;
+            background: rgba(0,0,0,0.8);
+            border: 2px solid #f80;
+            padding: 5px 12px;
+            font-size: 18px;
+            color: #f80;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.2s;
+            z-index: 50;
+        }
+
+        .restart-button:hover {
+            background: rgba(255,136,0,0.2);
+            box-shadow: 0 0 10px rgba(255,136,0,0.5);
+        }
+
+        #restart-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 150;
+        }
+
+        #restart-modal.active {
+            display: flex;
+        }
+
+        .restart-modal-content {
+            background: #1a1a2e;
+            border: 3px solid #f80;
+            padding: 30px;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .restart-modal-title {
+            color: #f80;
+            font-size: 20px;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .restart-modal-text {
+            color: #ccc;
+            font-size: 14px;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        .restart-modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .restart-modal-button {
+            padding: 10px 25px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            border: 2px solid;
+            text-transform: uppercase;
+            transition: all 0.2s;
+        }
+
+        .restart-yes {
+            background: #c00;
+            color: #fff;
+            border-color: #c00;
+        }
+
+        .restart-yes:hover {
+            background: #f00;
+            border-color: #f00;
+            box-shadow: 0 0 10px rgba(255,0,0,0.5);
+        }
+
+        .restart-no {
+            background: #0a0a0a;
+            color: #0f0;
+            border-color: #0f0;
+        }
+
+        .restart-no:hover {
+            background: #1a1a1a;
+            box-shadow: 0 0 10px rgba(0,255,0,0.3);
+        }
+
+        #puzzle-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            z-index: 100;
+        }
+
+        #puzzle-overlay.active {
+            display: flex;
+        }
+
+        #help-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 20px;
+            overflow-y: auto;
+            z-index: 120;
+        }
+
+        #help-overlay.active {
+            display: flex;
+        }
+
+        .help-content {
+            background: #1a1a2e;
+            border: 3px solid #ff0;
+            padding: 0;
+            max-width: 550px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .help-title {
+            color: #ff0;
+            font-size: 20px;
+            padding: 20px;
+            text-transform: uppercase;
+            text-align: center;
+            border-bottom: 2px solid #ff0;
+        }
+
+        .help-tabs {
+            display: flex;
+            background: #0a0a0a;
+            border-bottom: 2px solid #ff0;
+        }
+
+        .help-tab {
+            flex: 1;
+            padding: 12px 10px;
+            text-align: center;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #888;
+            background: #1a1a1a;
+            border-right: 1px solid #333;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .help-tab:last-child {
+            border-right: none;
+        }
+
+        .help-tab:hover {
+            background: #2a2a2a;
+            color: #aaa;
+        }
+
+        .help-tab.active {
+            background: #1a1a2e;
+            color: #ff0;
+            border-bottom: 2px solid #1a1a2e;
+            margin-bottom: -2px;
+        }
+
+        .help-tab-content {
+            display: none;
+            padding: 20px;
+        }
+
+        .help-tab-content.active {
+            display: block;
+        }
+
+        .help-section {
+            margin-bottom: 20px;
+        }
+
+        .help-section-title {
+            color: #0f0;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .help-section-text {
+            color: #ccc;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .help-list {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .help-list li {
+            color: #aaa;
+            font-size: 12px;
+            line-height: 1.5;
+            margin-bottom: 8px;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .help-list li:before {
+            content: "→";
+            color: #0f0;
+            position: absolute;
+            left: 0;
+        }
+
+        .close-help {
+            margin: 0 20px 20px 20px;
+            padding: 10px 20px;
+            background: #0a0a0a;
+            border: 2px solid #ff0;
+            color: #ff0;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .close-help:hover {
+            background: rgba(255,255,0,0.1);
+            box-shadow: 0 0 10px rgba(255,255,0,0.3);
+        }
+
+        .puzzle-content {
+            background: #1a1a2e;
+            border: 3px solid #0f0;
+            padding: 20px;
+            max-width: 500px;
+            text-align: center;
+        }
+
+        .puzzle-title {
+            color: #ff0;
+            font-size: 18px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+
+        .puzzle-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .puzzle-option {
+            background: #0a0a0a;
+            border: 2px solid #444;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .puzzle-option:hover {
+            border-color: #0f0;
+            background: #1a1a1a;
+        }
+
+        .close-puzzle {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #0a0a0a;
+            border: 2px solid #0f0;
+            color: #0f0;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .close-puzzle:hover {
+            background: #1a1a1a;
+            box-shadow: 0 0 10px rgba(0,255,0,0.3);
+        }
+
+        .puzzle-option.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .lockout-timer {
+            color: #ff0000;
+            font-size: 16px;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        #ending-modal {
+            position: absolute;
+            inset: 0;
+            background: rgba(4, 6, 12, 0.96);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 30px 15px;
+            z-index: 200;
+        }
+
+        #ending-modal.active {
+            display: flex;
+        }
+
+        .ending-content {
+            background: linear-gradient(135deg, rgba(20,20,40,0.95), rgba(0,0,0,0.95));
+            border: 3px solid #0ff;
+            max-width: 520px;
+            width: 100%;
+            padding: 30px;
+            position: relative;
+            text-align: left;
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.25);
+        }
+
+        .ending-title {
+            font-size: 22px;
+            text-transform: uppercase;
+            color: #0ff;
+            margin-bottom: 20px;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        .escape-trader {
+            position: relative;
+            height: 230px;
+            margin-bottom: 20px;
+            max-width: 360px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .escape-trader .trail {
+            position: absolute;
+            width: 140px;
+            height: 150px;
+            top: 70px;
+            left: -50px;
+            background: radial-gradient(circle at right, rgba(0,255,255,0.2), transparent 70%);
+            transform: skewX(-18deg);
+            filter: blur(1px);
+            animation: trail-flicker 1.8s infinite;
+        }
+
+        .escape-trader .speed-line {
+            position: absolute;
+            width: 100px;
+            height: 6px;
+            background: linear-gradient(90deg, rgba(0,255,255,0.35), transparent 80%);
+            border-radius: 6px;
+            opacity: 0.8;
+            animation: speed-streak 0.8s linear infinite;
+        }
+
+        .escape-trader .speed-line.one {
+            top: 36px;
+            left: -20px;
+            animation-delay: 0s;
+        }
+
+        .escape-trader .speed-line.two {
+            top: 68px;
+            left: -10px;
+            animation-delay: 0.2s;
+        }
+
+        .escape-trader .speed-line.three {
+            top: 100px;
+            left: 0;
+            animation-delay: 0.4s;
+        }
+
+        .escape-trader .scooter {
+            position: absolute;
+            bottom: 18px;
+            left: 46px;
+            width: 230px;
+            height: 110px;
+        }
+
+        .escape-trader .scooter .deck {
+            position: absolute;
+            bottom: 28px;
+            left: 34px;
+            width: 162px;
+            height: 16px;
+            background: linear-gradient(180deg, #2f3542, #0a0b12);
+            border-radius: 10px;
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.6);
+        }
+
+        .escape-trader .scooter .deck::after {
+            content: '';
+            position: absolute;
+            inset: 2px 8px;
+            border-radius: 8px;
+            background: linear-gradient(180deg, rgba(0,255,255,0.15), transparent);
+            opacity: 0.7;
+        }
+
+        .escape-trader .scooter .stem {
+            position: absolute;
+            bottom: 44px;
+            left: 166px;
+            width: 14px;
+            height: 110px;
+            background: linear-gradient(180deg, #1e242c, #050608);
+            border-radius: 8px;
+            transform: skewX(-6deg);
+            box-shadow: -4px 4px 0 rgba(0, 0, 0, 0.5);
+        }
+
+        .escape-trader .scooter .stem::after {
+            content: '';
+            position: absolute;
+            inset: 4px;
+            border-radius: 6px;
+            background: linear-gradient(180deg, rgba(0,255,255,0.2), transparent);
+        }
+
+        .escape-trader .scooter .stem .handle {
+            position: absolute;
+            top: -6px;
+            left: -26px;
+            width: 60px;
+            height: 10px;
+            background: linear-gradient(90deg, #15181d, #050608);
+            border-radius: 8px;
+            transform-origin: left center;
+            transform: rotate(-8deg);
+        }
+
+        .escape-trader .scooter .stem .handle::before,
+        .escape-trader .scooter .stem .handle::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 14px;
+            background: linear-gradient(180deg, #3c4756, #14171e);
+            border-radius: 10px;
+            top: -2px;
+        }
+
+        .escape-trader .scooter .stem .handle::before {
+            left: -2px;
+        }
+
+        .escape-trader .scooter .stem .handle::after {
+            right: -2px;
+        }
+
+        .escape-trader .scooter .wheel {
+            position: absolute;
+            bottom: 0;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #58616f, #1a1d24 60%, #050608 100%);
+            box-shadow: inset 0 0 6px rgba(0,0,0,0.6);
+            animation: wheel-spin 0.6s linear infinite;
+        }
+
+        .escape-trader .scooter .wheel::before {
+            content: '';
+            position: absolute;
+            inset: 12px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #0ff 10%, #10131a 70%);
+            box-shadow: 0 0 6px rgba(0,255,255,0.4);
+        }
+
+        .escape-trader .scooter .wheel::after {
+            content: '';
+            position: absolute;
+            inset: 20px;
+            border-radius: 50%;
+            background: #0a0d12;
+        }
+
+        .escape-trader .scooter .wheel.back {
+            left: 24px;
+        }
+
+        .escape-trader .scooter .wheel.front {
+            right: 8px;
+        }
+
+        .escape-trader .body {
+            position: absolute;
+            width: 130px;
+            height: 82px;
+            top: 78px;
+            left: 82px;
+            background: linear-gradient(90deg, #0b4b8b, #083a70);
+            border-radius: 52px 64px 56px 60px;
+            transform: skewX(-10deg) rotate(-6deg);
+            box-shadow: -6px 8px 0 rgba(0,0,0,0.35);
+        }
+
+        .escape-trader .collar {
+            position: absolute;
+            top: 96px;
+            left: 112px;
+            width: 82px;
+            height: 40px;
+        }
+
+        .escape-trader .collar::before,
+        .escape-trader .collar::after {
+            content: '';
+            position: absolute;
+            width: 42px;
+            height: 30px;
+            background: linear-gradient(180deg, #f7fbff, #a5c8ff);
+            top: 0;
+            border-radius: 0 0 22px 6px;
+        }
+
+        .escape-trader .collar::before {
+            left: 0;
+            transform: skewX(-14deg);
+        }
+
+        .escape-trader .collar::after {
+            right: 0;
+            transform: skewX(16deg);
+        }
+
+        .escape-trader .arm {
+            position: absolute;
+            width: 82px;
+            height: 22px;
+            background: linear-gradient(90deg, #0c5599, #0a3d73);
+            border-radius: 20px;
+            box-shadow: -4px 4px 0 rgba(0,0,0,0.3);
+        }
+
+        .escape-trader .arm.back {
+            top: 104px;
+            left: 88px;
+            transform: rotate(30deg);
+        }
+
+        .escape-trader .arm.front {
+            top: 102px;
+            left: 138px;
+            transform-origin: 18px 12px;
+            transform: rotate(-42deg);
+        }
+
+        .escape-trader .phone {
+            position: absolute;
+            width: 22px;
+            height: 38px;
+            background: linear-gradient(180deg, #191c25, #030509);
+            border-radius: 12px;
+            top: 66px;
+            left: 174px;
+            transform: rotate(-12deg);
+            box-shadow: 0 0 10px rgba(0,255,255,0.25);
+        }
+
+        .escape-trader .hand {
+            position: absolute;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #f4c49f;
+            box-shadow: -3px 3px 0 rgba(0,0,0,0.2);
+        }
+
+        .escape-trader .hand.back {
+            top: 84px;
+            left: 170px;
+            transform: rotate(-10deg);
+        }
+
+        .escape-trader .hand.front {
+            top: 126px;
+            left: 206px;
+            transform: rotate(8deg);
+        }
+
+        .escape-trader .head {
+            position: absolute;
+            width: 86px;
+            height: 90px;
+            top: 18px;
+            left: 126px;
+            background: radial-gradient(circle at 40% 30%, #ffd9b3, #f4c49f 65%);
+            border-radius: 60px;
+            transform: rotate(-8deg);
+            box-shadow: -6px 8px 0 rgba(0,0,0,0.3);
+        }
+
+        .escape-trader .hair {
+            position: absolute;
+            width: 92px;
+            height: 50px;
+            top: 6px;
+            left: 120px;
+            background: linear-gradient(135deg, #2b1a0b, #1a0f06);
+            border-top-left-radius: 48px;
+            border-top-right-radius: 42px;
+            border-bottom-left-radius: 14px;
+            transform: rotate(-6deg);
+        }
+
+        .escape-trader .brow {
+            position: absolute;
+            width: 36px;
+            height: 8px;
+            top: 44px;
+            left: 162px;
+            background: #2b1a0b;
+            border-radius: 10px;
+            transform: rotate(-20deg);
+        }
+
+        .escape-trader .eye {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            top: 44px;
+            left: 176px;
+            background: #fff;
+            border-radius: 50%;
+            box-shadow: inset -3px 0 0 rgba(0,0,0,0.2);
+        }
+
+        .escape-trader .eye::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #000;
+            border-radius: 50%;
+            top: 4px;
+            left: 4px;
+            box-shadow: 3px 0 0 rgba(255,255,255,0.4);
+        }
+
+        .escape-trader .mouth {
+            position: absolute;
+            width: 34px;
+            height: 16px;
+            top: 66px;
+            left: 184px;
+            border: 3px solid #8b3120;
+            border-top: none;
+            border-radius: 0 0 40px 40px;
+            transform: rotate(-18deg);
+            background: linear-gradient(180deg, #c95d4a, #8b3120);
+        }
+
+        .escape-trader .tie {
+            position: absolute;
+            width: 18px;
+            height: 82px;
+            top: 92px;
+            left: 102px;
+            background: linear-gradient(180deg, #ff3b3b, #9e0000);
+            transform-origin: top;
+            transform: rotate(46deg);
+            border-radius: 0 0 18px 18px;
+            box-shadow: -4px 4px 0 rgba(0,0,0,0.35);
+            animation: tie-flap 1.2s ease-in-out infinite;
+        }
+
+        .escape-trader .tie::before {
+            content: '';
+            position: absolute;
+            top: -18px;
+            left: -2px;
+            width: 24px;
+            height: 20px;
+            background: linear-gradient(180deg, #ff5c5c, #c40000);
+            border-radius: 40% 40% 22% 22%;
+        }
+
+        .escape-trader .leg {
+            position: absolute;
+            width: 44px;
+            height: 88px;
+            background: linear-gradient(180deg, #111, #020202);
+            border-radius: 24px;
+            top: 134px;
+            left: 88px;
+            transform: rotate(12deg);
+            box-shadow: -4px 6px 0 rgba(0,0,0,0.4);
+        }
+
+        .escape-trader .leg.back {
+            left: 128px;
+            top: 138px;
+            transform: rotate(-16deg);
+            opacity: 0.85;
+        }
+
+        .escape-trader .shoe {
+            position: absolute;
+            width: 54px;
+            height: 24px;
+            background: linear-gradient(180deg, #1a1a1a, #020202);
+            border-radius: 14px 20px 10px 10px;
+            top: 208px;
+            left: 70px;
+            transform: rotate(6deg);
+            box-shadow: -2px 5px 0 rgba(0,0,0,0.45);
+        }
+
+        .escape-trader .shoe.back {
+            left: 134px;
+            top: 214px;
+            transform: rotate(-18deg);
+            opacity: 0.85;
+        }
+
+        .speech-bubble {
+            position: absolute;
+            top: -6px;
+            right: -30px;
+            background: rgba(0, 0, 0, 0.88);
+            border: 2px solid #0ff;
+            padding: 14px 18px;
+            font-size: 13px;
+            line-height: 1.6;
+            max-width: 260px;
+            box-shadow: 0 0 14px rgba(0,255,255,0.35);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            z-index: 5;
+        }
+
+        .speech-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -12px;
+            left: 58px;
+            border-width: 12px 12px 0 12px;
+            border-style: solid;
+            border-color: rgba(0, 0, 0, 0.88) transparent transparent transparent;
+        }
+
+        .speech-line {
+            opacity: 0;
+            transform: translateY(-6px);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            white-space: normal;
+        }
+
+        .speech-line.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .ending-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 15px;
+        }
+
+        .ending-button {
+            padding: 10px 22px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: 2px solid #0ff;
+            background: transparent;
+            color: #0ff;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .ending-button:hover {
+            background: rgba(0,255,255,0.1);
+            box-shadow: 0 0 10px rgba(0,255,255,0.4);
+        }
+
+        .ending-button.restart {
+            border-color: #ff3b3b;
+            color: #ff3b3b;
+        }
+
+        .ending-button.restart:hover {
+            background: rgba(255,59,59,0.1);
+            box-shadow: 0 0 12px rgba(255,59,59,0.4);
+        }
+
+        @keyframes tie-flap {
+            0%, 100% { transform: rotate(44deg); }
+            50% { transform: rotate(60deg); }
+        }
+
+        @keyframes wheel-spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(-360deg); }
+        }
+
+        @keyframes speed-streak {
+            0% { transform: translateX(0); opacity: 0.8; }
+            100% { transform: translateX(-30px); opacity: 0; }
+        }
+
+        @keyframes trail-flicker {
+            0%, 100% { opacity: 0.65; }
+            50% { opacity: 0.35; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div id="game-screen">
+            <div id="inventory-bar">
+                <div id="inventory-title">Inventory</div>
+            </div>
+            
+            <div id="game-canvas-container">
+                <canvas id="game-canvas" width="640" height="400"></canvas>
+                <div class="location-label">MARKET RISK - TRADING FLOOR</div>
+                <button class="restart-button" onclick="showRestartModal()" id="restart-btn">↻</button>
+                <button class="fullscreen-button" onclick="toggleFullscreen()" id="fullscreen-btn">⛶</button>
+                <button class="help-button" onclick="toggleHelp()">?</button>
+            
+            <!-- Hotspots -->
+            <div class="hotspot" id="computer" style="left: 23.4%; top: 45%; width: 18.75%; height: 20%;" title="Trading Terminal"></div>
+            <div class="hotspot" id="trader" style="left: 54.7%; top: 30%; width: 12.5%; height: 37.5%;" title="Trader"></div>
+            <div class="hotspot" id="chart" style="left: 7.8%; top: 25%; width: 15.6%; height: 30%;" title="Market Chart"></div>
+            <div class="hotspot" id="document" style="left: 75%; top: 55%; width: 9.4%; height: 10%;" title="Risk Report"></div>
+            <div class="hotspot" id="phone" style="left: 81.25%; top: 45%; width: 7.8%; height: 12.5%;" title="Phone"></div>
+            <div class="hotspot" id="trashcan" style="left: 16%; top: 75%; width: 4%; height: 10%;" title="Trash Can"></div>
+            
+            <!-- Random pickable items -->
+            <div class="hotspot" id="coffeemug" style="left: 42%; top: 60%; width: 5%; height: 8%;" title="Coffee Mug"></div>
+            <div class="hotspot" id="stapler" style="left: 70%; top: 58%; width: 4%; height: 5%;" title="Stapler"></div>
+            <div class="hotspot" id="pen" style="left: 30%; top: 63%; width: 3%; height: 4%;" title="Pen"></div>
+            <div class="hotspot" id="postit" style="left: 25%; top: 52%; width: 4%; height: 4%;" title="Post-it Notes"></div>
+            <div class="hotspot" id="calculator" style="left: 85%; top: 62%; width: 5%; height: 6%;" title="Calculator"></div>
+            
+            <div id="dialogue-box">
+                <div id="dialogue-text"></div>
+                <button class="close-dialogue-btn" onclick="closeDialogue()">Close [X]</button>
+            </div>
+            </div><!-- end game-canvas-container -->
+            
+            <div id="help-overlay">
+                <div class="help-content">
+                    <div class="help-title">🎮 How to Play Risk Quest</div>
+                    
+                    <div class="help-tabs">
+                        <div class="help-tab active" onclick="switchHelpTab('mission')">Your Mission</div>
+                        <div class="help-tab" onclick="switchHelpTab('controls')">Basic Controls</div>
+                        <div class="help-tab" onclick="switchHelpTab('verbs')">Verb Commands</div>
+                        <div class="help-tab" onclick="switchHelpTab('tips')">Gameplay Tips</div>
+                        <div class="help-tab" onclick="switchHelpTab('rules')">Important Rules</div>
+                        <div class="help-tab" onclick="switchHelpTab('winning')">Winning the Game</div>
+                    </div>
+                    
+                    <div class="help-tab-content active" id="tab-mission">
+                        <div class="help-section">
+                            <div class="help-section-title">📖 Your Mission</div>
+                            <div class="help-section-text">
+                                You're a risk analyst investigating suspicious trading activity on the trading floor. 
+                                Explore the environment, gather evidence, and uncover the hidden risks before they 
+                                cause a financial disaster.
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="help-tab-content" id="tab-controls">
+                        <div class="help-section">
+                            <div class="help-section-title">🖱️ Basic Controls</div>
+                            <ul class="help-list">
+                                <li><strong>Click on Objects:</strong> Yellow highlighted areas are interactive hotspots. Click them to interact.</li>
+                                <li><strong>Select Verbs:</strong> Choose an action verb at the bottom (Look At, Talk To, Use, etc.) then click an object.</li>
+                                <li><strong>Read Messages:</strong> When dialogue appears, read it carefully and click "Close [X]" to continue.</li>
+                                <li><strong>Inventory:</strong> Items you collect appear in the left sidebar. Click them to select or examine.</li>
+                                <li><strong>Fullscreen Mode:</strong> Click the ⛶ button (top-right) to toggle fullscreen. Press ESC to exit.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="help-tab-content" id="tab-verbs">
+                        <div class="help-section">
+                            <div class="help-section-title">🎯 The Verb Commands</div>
+                            <ul class="help-list">
+                                <li><strong>Look At:</strong> Examine objects and people to gather clues.</li>
+                                <li><strong>Talk To:</strong> Speak with people to learn information.</li>
+                                <li><strong>Use:</strong> Interact with or activate objects.</li>
+                                <li><strong>Pick Up:</strong> Collect items and evidence.</li>
+                                <li><strong>Analyze:</strong> Dig deeper into risk data and patterns.</li>
+                                <li><strong>Calculate:</strong> Perform risk calculations and assessments.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="help-tab-content" id="tab-tips">
+                        <div class="help-section">
+                            <div class="help-section-title">💡 Gameplay Tips</div>
+                            <ul class="help-list">
+                                <li>Try different verbs on the same object - you'll discover new information!</li>
+                                <li>Examine everything. Clues are hidden throughout the scene.</li>
+                                <li>Talk to people multiple times as you discover new evidence.</li>
+                                <li>Collect all 3 Risk Insights to complete your investigation.</li>
+                                <li>Pay attention to details in dialogue - they often hint at solutions.</li>
+                                <li>Some puzzles require passwords or careful thought - choose wisely!</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="help-tab-content" id="tab-rules">
+                        <div class="help-section">
+                            <div class="help-section-title">⚠️ Important Rules</div>
+                            <ul class="help-list">
+                                <li>Always close dialogue boxes before interacting with new objects.</li>
+                                <li>Password puzzles have limited attempts - think before you click!</li>
+                                <li>Failed password attempts may trigger security lockouts.</li>
+                                <li>Progress is tracked in "Risk Insights" at the bottom-right.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    
+                    <div class="help-tab-content" id="tab-winning">
+                        <div class="help-section">
+                            <div class="help-section-title">🏆 Winning the Game</div>
+                            <div class="help-section-text">
+                                Collect all evidence, solve the puzzles, and gather 3 Risk Insights. 
+                                Once you have the complete picture, escalate the findings to the Chief Risk Officer 
+                                to complete your mission!
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button class="close-help" onclick="toggleHelp()">Close Help [X]</button>
+                </div>
+            </div>
+            
+            <div id="puzzle-overlay">
+                <div class="puzzle-content">
+                    <div class="puzzle-title">Terminal Access Required</div>
+                    <div id="puzzle-text"></div>
+                    <div class="puzzle-options" id="puzzle-options"></div>
+                    <button class="close-puzzle" onclick="closePuzzle()">Close</button>
+                </div>
+            </div>
+            
+            <div id="ending-modal">
+                <div class="ending-content">
+                    <div class="ending-title">🚨 Trader On The Run!</div>
+                    <div class="escape-trader">
+                        <div class="trail"></div>
+                        <div class="speed-line one"></div>
+                        <div class="speed-line two"></div>
+                        <div class="speed-line three"></div>
+                        <div class="scooter">
+                            <div class="deck"></div>
+                            <div class="stem">
+                                <div class="handle"></div>
+                            </div>
+                            <div class="wheel back"></div>
+                            <div class="wheel front"></div>
+                        </div>
+                        <div class="leg back"></div>
+                        <div class="shoe back"></div>
+                        <div class="leg"></div>
+                        <div class="shoe"></div>
+                        <div class="body"></div>
+                        <div class="collar"></div>
+                        <div class="tie"></div>
+                        <div class="arm back"></div>
+                        <div class="arm front"></div>
+                        <div class="hand back"></div>
+                        <div class="hand front"></div>
+                        <div class="head"></div>
+                        <div class="hair"></div>
+                        <div class="brow"></div>
+                        <div class="eye"></div>
+                        <div class="mouth"></div>
+                        <div class="phone"></div>
+                        <div class="speech-bubble" id="ending-speech-bubble"></div>
+                    </div>
+                    <p style="font-size: 14px; color: #c8f8ff; line-height: 1.6; text-align: center;">
+                        Your investigation sent shockwaves through the trading floor. Our favorite limit-buster is already
+                        phoning his offshore bookie and gunning a questionably legal trading-floor scooter toward the emergency
+                        stairwell. Nice work, detective!
+                    </p>
+                    <div class="ending-actions">
+                        <button class="ending-button" onclick="closeEndingModal()">Keep Poking Around</button>
+                        <button class="ending-button restart" onclick="restartFromEnding()">Restart Investigation</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="restart-modal">
+                <div class="restart-modal-content">
+                    <div class="restart-modal-title">⚠️ Restart Game?</div>
+                    <div class="restart-modal-text">
+                        Are you sure you want to restart? All progress will be lost and the game will return to the beginning.
+                    </div>
+                    <div class="restart-modal-buttons">
+                        <button class="restart-modal-button restart-yes" onclick="confirmRestart()">Yes, Restart</button>
+                        <button class="restart-modal-button restart-no" onclick="closeRestartModal()">No, Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="verb-bar">
+            <button class="verb-button" data-verb="examine">Look At</button>
+            <button class="verb-button" data-verb="talk">Talk To</button>
+            <button class="verb-button" data-verb="use">Use</button>
+            <button class="verb-button" data-verb="pick">Pick Up</button>
+            <button class="verb-button" data-verb="analyze">Analyze</button>
+            <button class="verb-button" data-verb="calculate">Calculate</button>
+        </div>
+        
+        <div id="status-bar">
+            <span id="action-text">What do you want to do?</span>
+            <span id="score">Risk Insights: <span id="insights-count">0</span>/3</span>
+        </div>
+    </div>
+
+    <script>
+        // Game State
+        const gameState = {
+            currentVerb: null,
+            inventory: [],
+            insights: 0,
+            dialogueOpen: false,
+            passwordAttempts: 0,
+            isLockedOut: false,
+            isFullscreen: false,
+            flags: {
+                talkedToTrader: false,
+                traderLeft: false,
+                examinedChart: false,
+                foundVolumeAnomaly: false,
+                solvedTerminalPuzzle: false,
+                gotRiskReport: false,
+                pickedUpCoffee: false,
+                pickedUpStapler: false,
+                pickedUpPen: false,
+                pickedUpPostit: false,
+                pickedUpCalculator: false,
+                endingModalPending: false,
+                endingModalShown: false
+            }
+        };
+
+        const endingSpeechLines = [
+            "They're onto us!",
+            "I can't go back to compliance training, man!",
+            "Prep the getaway scooter!"
+        ];
+        let endingSpeechTimeouts = [];
+        let endingSpeechLoopTimeout = null;
+
+        // Canvas drawing
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            // Canvas maintains 640x400 internal resolution for pixel-perfect rendering
+            // CSS handles the scaling
+        }
+
+        function toggleFullscreen() {
+            gameState.isFullscreen = !gameState.isFullscreen;
+            const body = document.body;
+            const btn = document.getElementById('fullscreen-btn');
+            
+            if (gameState.isFullscreen) {
+                body.classList.add('fullscreen');
+                btn.textContent = '⛶';
+                btn.title = 'Exit Fullscreen';
+            } else {
+                body.classList.remove('fullscreen');
+                btn.textContent = '⛶';
+                btn.title = 'Enter Fullscreen';
+            }
+            
+            setTimeout(drawScene, 100);
+        }
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && gameState.isFullscreen) {
+                toggleFullscreen();
+            }
+        });
+
+        resizeCanvas();
+
+        function drawScene() {
+            ctx.imageSmoothingEnabled = false;
+            
+            // Background with gradient
+            const bgGradient = ctx.createLinearGradient(0, 0, 0, 400);
+            bgGradient.addColorStop(0, '#1a1a2e');
+            bgGradient.addColorStop(1, '#12121c');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, 640, 400);
+            
+            // Floor with depth
+            const floorGradient = ctx.createLinearGradient(0, 300, 0, 400);
+            floorGradient.addColorStop(0, '#2a2a3e');
+            floorGradient.addColorStop(1, '#1a1a2e');
+            ctx.fillStyle = floorGradient;
+            ctx.fillRect(0, 300, 640, 100);
+            
+            // Floor tile lines
+            ctx.strokeStyle = '#1a1a2e';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 640; i += 80) {
+                ctx.beginPath();
+                ctx.moveTo(i, 300);
+                ctx.lineTo(i, 400);
+                ctx.stroke();
+            }
+            
+            // Back wall
+            const wallGradient = ctx.createLinearGradient(0, 0, 0, 300);
+            wallGradient.addColorStop(0, '#0f0f1e');
+            wallGradient.addColorStop(1, '#1a1a2e');
+            ctx.fillStyle = wallGradient;
+            ctx.fillRect(0, 0, 640, 300);
+            
+            // Windows with detail
+            for (let i = 0; i < 3; i++) {
+                const winX = 50 + i * 200;
+                
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(winX + 2, 32, 120, 100);
+                
+                const windowGradient = ctx.createRadialGradient(winX + 60, 80, 10, winX + 60, 80, 80);
+                windowGradient.addColorStop(0, '#001144');
+                windowGradient.addColorStop(1, '#000022');
+                ctx.fillStyle = windowGradient;
+                ctx.fillRect(winX, 30, 120, 100);
+                
+                ctx.fillStyle = '#ffcc00';
+                for (let j = 0; j < 8; j++) {
+                    ctx.fillRect(winX + 10 + Math.random() * 100, 40 + Math.random() * 80, 2, 2);
+                }
+                
+                ctx.strokeStyle = '#2a2a4e';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(winX, 30, 120, 100);
+                
+                ctx.strokeStyle = '#1a1a3e';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(winX + 60, 30);
+                ctx.lineTo(winX + 60, 130);
+                ctx.moveTo(winX, 80);
+                ctx.lineTo(winX + 120, 80);
+                ctx.stroke();
+                
+                ctx.strokeStyle = 'rgba(100, 100, 150, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(winX + 5, 35);
+                ctx.lineTo(winX + 5, 75);
+                ctx.stroke();
+            }
+            
+            // Left desk
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(122, 312, 180, 5);
+            
+            const deskGradient = ctx.createLinearGradient(120, 250, 120, 310);
+            deskGradient.addColorStop(0, '#5a5a6e');
+            deskGradient.addColorStop(0.1, '#4a4a5e');
+            deskGradient.addColorStop(1, '#3a3a4e');
+            ctx.fillStyle = deskGradient;
+            ctx.fillRect(120, 250, 180, 60);
+            
+            ctx.fillStyle = '#6a6a7e';
+            ctx.fillRect(120, 250, 180, 3);
+            
+            ctx.fillStyle = '#2a2a3e';
+            ctx.fillRect(130, 310, 15, 40);
+            ctx.fillRect(275, 310, 15, 40);
+            
+            // Trash can next to left desk leg
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(115, 335, 12, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            const trashGradient = ctx.createLinearGradient(103, 300, 127, 330);
+            trashGradient.addColorStop(0, '#4a4a4a');
+            trashGradient.addColorStop(1, '#2a2a2a');
+            ctx.fillStyle = trashGradient;
+            ctx.beginPath();
+            ctx.moveTo(106, 300);
+            ctx.lineTo(103, 330);
+            ctx.lineTo(127, 330);
+            ctx.lineTo(124, 300);
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.fillStyle = '#5a5a5a';
+            ctx.fillRect(104, 298, 22, 3);
+            
+            ctx.fillStyle = '#6a6a6a';
+            ctx.fillRect(104, 298, 22, 1);
+            
+            ctx.strokeStyle = '#3a3a3a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(105, 310);
+            ctx.lineTo(125, 310);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(104, 320);
+            ctx.lineTo(126, 320);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#f5f5f5';
+            ctx.beginPath();
+            ctx.moveTo(110, 298);
+            ctx.lineTo(113, 295);
+            ctx.lineTo(118, 296);
+            ctx.lineTo(120, 298);
+            ctx.lineTo(117, 299);
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.strokeStyle = '#cccccc';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            
+            ctx.fillStyle = '#ffffee';
+            ctx.beginPath();
+            ctx.moveTo(114, 297);
+            ctx.lineTo(116, 294);
+            ctx.lineTo(119, 295);
+            ctx.lineTo(118, 298);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#ddddcc';
+            ctx.stroke();
+            
+            // Monitor
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.fillRect(162, 262, 100, 5);
+            
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(195, 255, 30, 5);
+            ctx.fillRect(205, 250, 10, 10);
+            
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(160, 190, 100, 70);
+            
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(160, 190, 100, 70);
+            
+            ctx.fillStyle = '#002200';
+            ctx.fillRect(165, 195, 90, 50);
+            
+            ctx.shadowColor = '#00ff00';
+            ctx.shadowBlur = 10;
+            ctx.fillStyle = '#003300';
+            ctx.fillRect(165, 195, 90, 50);
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+            
+            ctx.fillStyle = '#00ff00';
+            ctx.font = 'bold 9px monospace';
+            ctx.fillText('EURUSD: 1.0847', 170, 210);
+            ctx.fillStyle = '#ffaa00';
+            ctx.fillText('VOL: HIGH', 170, 222);
+            ctx.fillStyle = '#ff0000';
+            ctx.fillText('RISK: ???', 170, 234);
+            
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+            ctx.lineWidth = 1;
+            for (let i = 195; i < 245; i += 2) {
+                ctx.beginPath();
+                ctx.moveTo(165, i);
+                ctx.lineTo(255, i);
+                ctx.stroke();
+            }
+            
+            // Right desk
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(452, 312, 140, 5);
+            
+            const deskGradient2 = ctx.createLinearGradient(450, 250, 450, 310);
+            deskGradient2.addColorStop(0, '#5a5a6e');
+            deskGradient2.addColorStop(0.1, '#4a4a5e');
+            deskGradient2.addColorStop(1, '#3a3a4e');
+            ctx.fillStyle = deskGradient2;
+            ctx.fillRect(450, 250, 140, 60);
+            
+            ctx.fillStyle = '#6a6a7e';
+            ctx.fillRect(450, 250, 140, 3);
+            
+            ctx.fillStyle = '#2a2a3e';
+            ctx.fillRect(460, 310, 15, 40);
+            ctx.fillRect(565, 310, 15, 40);
+            
+            // Document
+            if (!gameState.flags.gotRiskReport) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(487, 227, 50, 35);
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(485, 225, 50, 35);
+                
+                ctx.fillStyle = '#f0f0f0';
+                ctx.beginPath();
+                ctx.moveTo(535, 225);
+                ctx.lineTo(530, 225);
+                ctx.lineTo(535, 230);
+                ctx.closePath();
+                ctx.fill();
+                
+                ctx.strokeStyle = '#cccccc';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(485, 225, 50, 35);
+                
+                ctx.strokeStyle = '#666666';
+                for (let i = 0; i < 5; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(490, 230 + i * 5);
+                    ctx.lineTo(530, 230 + i * 5);
+                    ctx.stroke();
+                }
+                
+                ctx.fillStyle = '#003366';
+                ctx.font = 'bold 7px monospace';
+                ctx.fillText('DAILY', 492, 233);
+                ctx.fillText('RISK', 495, 240);
+                ctx.fillText('SUMMARY', 489, 247);
+                
+                ctx.fillStyle = '#00aa00';
+                ctx.font = 'bold 6px monospace';
+                ctx.fillText('ALL CLEAR', 491, 254);
+                
+                ctx.fillStyle = '#ff0000';
+                ctx.font = 'bold 5px monospace';
+                ctx.fillText('?', 527, 254);
+            }
+            
+            // Phone
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(527, 187, 40, 35);
+            
+            const phoneGradient = ctx.createLinearGradient(525, 185, 525, 220);
+            phoneGradient.addColorStop(0, '#3a3a3a');
+            phoneGradient.addColorStop(1, '#1a1a1a');
+            ctx.fillStyle = phoneGradient;
+            ctx.fillRect(525, 185, 40, 35);
+            
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(528, 188, 34, 15);
+            
+            ctx.fillStyle = '#555';
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    ctx.fillRect(530 + j * 10, 206 + i * 8, 8, 6);
+                    ctx.fillStyle = '#666';
+                    ctx.fillRect(530 + j * 10, 206 + i * 8, 8, 1);
+                    ctx.fillStyle = '#555';
+                }
+            }
+            
+            // Chart
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+            ctx.fillRect(57, 107, 90, 110);
+            
+            const chartGradient = ctx.createLinearGradient(55, 105, 145, 215);
+            chartGradient.addColorStop(0, '#ffffff');
+            chartGradient.addColorStop(1, '#f5f5f5');
+            ctx.fillStyle = chartGradient;
+            ctx.fillRect(55, 105, 90, 110);
+            
+            ctx.strokeStyle = '#1a1a1a';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(55, 105, 90, 110);
+            
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(60, 120 + i * 20);
+                ctx.lineTo(140, 120 + i * 20);
+                ctx.stroke();
+            }
+            
+            ctx.strokeStyle = '#ff0000';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = '#ff0000';
+            ctx.shadowBlur = 4;
+            ctx.beginPath();
+            ctx.moveTo(60, 180);
+            ctx.lineTo(75, 160);
+            ctx.lineTo(90, 170);
+            ctx.lineTo(105, 140);
+            ctx.lineTo(120, 130);
+            ctx.lineTo(135, 150);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.shadowColor = 'transparent';
+            
+            ctx.fillStyle = '#cc0000';
+            [[60, 180], [75, 160], [90, 170], [105, 140], [120, 130], [135, 150]].forEach(([x, y]) => {
+                ctx.beginPath();
+                ctx.arc(x, y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 9px monospace';
+            ctx.fillText('VOLATILITY', 62, 118);
+            ctx.fillStyle = '#ff0000';
+            ctx.font = 'bold 10px monospace';
+            ctx.fillText('SPIKE!', 75, 203);
+            
+            ctx.strokeStyle = '#ff0000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(120, 130, 15, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // Trader (only if hasn't left the scene)
+            if (!gameState.flags.traderLeft) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.beginPath();
+                ctx.ellipse(390, 280, 30, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#2a2a2a';
+                ctx.fillRect(370, 240, 20, 40);
+                ctx.fillRect(390, 240, 20, 40);
+                ctx.fillStyle = '#3a3a3a';
+                ctx.fillRect(372, 242, 3, 36);
+                ctx.fillRect(392, 242, 3, 36);
+                
+                ctx.fillStyle = '#1a1a1a';
+                ctx.fillRect(368, 275, 24, 8);
+                ctx.fillRect(388, 275, 24, 8);
+                
+                const shirtGradient = ctx.createLinearGradient(360, 170, 420, 240);
+                shirtGradient.addColorStop(0, '#0077dd');
+                shirtGradient.addColorStop(1, '#0055aa');
+                ctx.fillStyle = shirtGradient;
+                ctx.fillRect(360, 170, 60, 70);
+                
+                ctx.fillStyle = '#0055aa';
+                ctx.beginPath();
+                ctx.moveTo(375, 170);
+                ctx.lineTo(375, 180);
+                ctx.lineTo(385, 175);
+                ctx.closePath();
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(405, 170);
+                ctx.lineTo(405, 180);
+                ctx.lineTo(395, 175);
+                ctx.closePath();
+                ctx.fill();
+                
+                const tieGradient = ctx.createLinearGradient(385, 170, 395, 220);
+                tieGradient.addColorStop(0, '#dd0000');
+                tieGradient.addColorStop(1, '#aa0000');
+                ctx.fillStyle = tieGradient;
+                ctx.fillRect(385, 170, 10, 50);
+                ctx.fillStyle = '#ff0000';
+                ctx.fillRect(385, 170, 10, 8);
+                
+                ctx.fillStyle = '#0066cc';
+                ctx.fillRect(340, 180, 20, 40);
+                ctx.fillRect(420, 180, 20, 40);
+                ctx.fillStyle = '#0088ee';
+                ctx.fillRect(342, 182, 3, 36);
+                ctx.fillRect(422, 182, 3, 36);
+                
+                ctx.fillStyle = '#ffcc99';
+                ctx.fillRect(338, 218, 12, 10);
+                ctx.fillRect(430, 218, 12, 10);
+                
+                const headGradient = ctx.createRadialGradient(385, 145, 5, 390, 150, 25);
+                headGradient.addColorStop(0, '#ffddaa');
+                headGradient.addColorStop(1, '#ffcc99');
+                ctx.fillStyle = headGradient;
+                ctx.fillRect(370, 130, 40, 40);
+                
+                ctx.fillStyle = '#ffcc99';
+                ctx.fillRect(368, 145, 4, 12);
+                ctx.fillRect(408, 145, 4, 12);
+                
+                ctx.fillStyle = '#3a2a1a';
+                ctx.fillRect(372, 130, 36, 8);
+                ctx.fillRect(370, 132, 40, 6);
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(376, 144, 8, 8);
+                ctx.fillRect(396, 144, 8, 8);
+                ctx.fillStyle = '#000';
+                ctx.fillRect(379, 147, 4, 4);
+                ctx.fillRect(399, 147, 4, 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(380, 148, 2, 2);
+                ctx.fillRect(400, 148, 2, 2);
+                
+                ctx.fillStyle = '#ffbb88';
+                ctx.fillRect(388, 154, 4, 6);
+                
+                ctx.strokeStyle = '#aa7766';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                if (gameState.flags.talkedToTrader) {
+                    ctx.arc(390, 165, 6, Math.PI + 0.3, 2 * Math.PI - 0.3);
+                } else {
+                    ctx.arc(390, 163, 6, 0.2, Math.PI - 0.2);
+                }
+                ctx.stroke();
+                
+                if (gameState.flags.talkedToTrader) {
+                    ctx.strokeStyle = '#2a1a0a';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(376, 141);
+                    ctx.lineTo(380, 139);
+                    ctx.lineTo(384, 141);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(396, 141);
+                    ctx.lineTo(400, 139);
+                    ctx.lineTo(404, 141);
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = '#88ccff';
+                    ctx.beginPath();
+                    ctx.arc(407, 148, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(409, 152, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                if (gameState.flags.examinedChart) {
+                    ctx.fillStyle = '#ff0000';
+                    ctx.font = 'bold 24px monospace';
+                    ctx.shadowColor = '#ff0000';
+                    ctx.shadowBlur = 8;
+                    ctx.fillText('!', 360, 125);
+                    ctx.fillText('!', 415, 125);
+                    ctx.shadowBlur = 0;
+                    ctx.shadowColor = 'transparent';
+                }
+            }
+            
+            // Coffee mug
+            if (!gameState.flags.pickedUpCoffee) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(270, 268, 20, 3);
+                
+                const mugGradient = ctx.createLinearGradient(268, 242, 288, 267);
+                mugGradient.addColorStop(0, '#ffffff');
+                mugGradient.addColorStop(1, '#e0e0e0');
+                ctx.fillStyle = mugGradient;
+                ctx.fillRect(268, 242, 20, 25);
+                
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(268, 242, 20, 3);
+                
+                const coffeeGradient = ctx.createLinearGradient(270, 245, 286, 263);
+                coffeeGradient.addColorStop(0, '#6a4f3a');
+                coffeeGradient.addColorStop(1, '#4a3020');
+                ctx.fillStyle = coffeeGradient;
+                ctx.fillRect(270, 245, 16, 18);
+                
+                ctx.fillStyle = 'rgba(139, 101, 75, 0.5)';
+                ctx.fillRect(270, 245, 16, 3);
+                
+                ctx.strokeStyle = '#d0d0d0';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(291, 253, 7, -Math.PI/2, Math.PI/2);
+                ctx.stroke();
+                
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(291, 253, 7, -Math.PI/2, 0);
+                ctx.stroke();
+            }
+            
+            // Stapler
+            if (!gameState.flags.pickedUpStapler) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(450, 252, 25, 3);
+                
+                const staplerGradient = ctx.createLinearGradient(448, 235, 473, 250);
+                staplerGradient.addColorStop(0, '#3a3a3a');
+                staplerGradient.addColorStop(1, '#1a1a1a');
+                ctx.fillStyle = staplerGradient;
+                ctx.fillRect(448, 240, 25, 10);
+                
+                const staplerTopGradient = ctx.createLinearGradient(448, 235, 473, 240);
+                staplerTopGradient.addColorStop(0, '#dd0000');
+                staplerTopGradient.addColorStop(1, '#aa0000');
+                ctx.fillStyle = staplerTopGradient;
+                ctx.fillRect(448, 235, 25, 7);
+                
+                ctx.fillStyle = '#ff5555';
+                ctx.fillRect(449, 236, 20, 2);
+                
+                ctx.fillStyle = '#888888';
+                ctx.fillRect(455, 237, 2, 8);
+                ctx.fillRect(468, 237, 2, 8);
+            }
+            
+            // Pen
+            if (!gameState.flags.pickedUpPen) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.fillRect(193, 274, 3, 2);
+                
+                const penGradient = ctx.createLinearGradient(192, 255, 195, 273);
+                penGradient.addColorStop(0, '#0088dd');
+                penGradient.addColorStop(1, '#0055aa');
+                ctx.fillStyle = penGradient;
+                ctx.fillRect(192, 255, 4, 18);
+                
+                ctx.fillStyle = '#666666';
+                ctx.fillRect(191, 257, 1, 8);
+                
+                ctx.fillStyle = '#1a1a1a';
+                ctx.fillRect(192, 273, 4, 3);
+                
+                const capGradient = ctx.createLinearGradient(192, 255, 195, 259);
+                capGradient.addColorStop(0, '#ffdd00');
+                capGradient.addColorStop(1, '#ddaa00');
+                ctx.fillStyle = capGradient;
+                ctx.fillRect(192, 255, 4, 4);
+                
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.fillRect(193, 256, 1, 15);
+            }
+            
+            // Post-its
+            if (!gameState.flags.pickedUpPostit) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(162, 229, 20, 2);
+                
+                ctx.fillStyle = '#ffee00';
+                ctx.fillRect(161, 212, 20, 18);
+                
+                ctx.fillStyle = '#ffff33';
+                ctx.fillRect(160, 211, 20, 18);
+                
+                const postitGradient = ctx.createLinearGradient(160, 210, 180, 228);
+                postitGradient.addColorStop(0, '#ffff66');
+                postitGradient.addColorStop(1, '#ffff00');
+                ctx.fillStyle = postitGradient;
+                ctx.fillRect(160, 210, 20, 18);
+                
+                ctx.fillStyle = '#ffdd00';
+                ctx.fillRect(160, 210, 20, 2);
+                
+                ctx.strokeStyle = '#dddd00';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(160, 210, 20, 18);
+                
+                ctx.strokeStyle = '#0066cc';
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(163, 215 + i * 4);
+                    ctx.lineTo(175, 215 + i * 4);
+                    ctx.stroke();
+                }
+            }
+            
+            // Calculator
+            if (!gameState.flags.pickedUpCalculator) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.fillRect(546, 282, 25, 3);
+                
+                const calcGradient = ctx.createLinearGradient(544, 250, 569, 280);
+                calcGradient.addColorStop(0, '#2a2a2a');
+                calcGradient.addColorStop(1, '#0a0a0a');
+                ctx.fillStyle = calcGradient;
+                ctx.fillRect(544, 250, 25, 30);
+                
+                ctx.strokeStyle = '#1a1a1a';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(544, 250, 25, 30);
+                
+                ctx.fillStyle = '#002200';
+                ctx.fillRect(546, 252, 21, 12);
+                ctx.shadowColor = '#00ff00';
+                ctx.shadowBlur = 3;
+                ctx.fillStyle = '#003300';
+                ctx.fillRect(546, 252, 21, 12);
+                ctx.shadowBlur = 0;
+                ctx.shadowColor = 'transparent';
+                
+                ctx.fillStyle = '#00ff00';
+                ctx.font = 'bold 8px monospace';
+                ctx.fillText('58008', 548, 261);
+                
+                for (let i = 0; i < 4; i++) {
+                    for (let j = 0; j < 3; j++) {
+                        ctx.fillStyle = '#000000';
+                        ctx.fillRect(548 + j * 7, 267 + i * 5, 5, 4);
+                        
+                        const btnGradient = ctx.createLinearGradient(547 + j * 7, 266 + i * 5, 552 + j * 7, 269 + i * 5);
+                        btnGradient.addColorStop(0, '#555555');
+                        btnGradient.addColorStop(1, '#333333');
+                        ctx.fillStyle = btnGradient;
+                        ctx.fillRect(547 + j * 7, 266 + i * 5, 5, 4);
+                        
+                        ctx.fillStyle = '#666666';
+                        ctx.fillRect(547 + j * 7, 266 + i * 5, 5, 1);
+                    }
+                }
+                
+                ctx.fillStyle = '#001144';
+                ctx.fillRect(549, 253, 15, 3);
+            }
+        }
+
+        drawScene();
+
+        // Verb selection
+        document.querySelectorAll('.verb-button').forEach(button => {
+            button.addEventListener('click', () => {
+                if (gameState.dialogueOpen) return;
+                document.querySelectorAll('.verb-button').forEach(b => b.classList.remove('selected'));
+                button.classList.add('selected');
+                gameState.currentVerb = button.dataset.verb;
+                updateStatusText(`${button.textContent}...`);
+            });
+        });
+
+        // Hotspot interactions
+        document.querySelectorAll('.hotspot').forEach(hotspot => {
+            hotspot.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (gameState.dialogueOpen) {
+                    showDialogue('Please close the current message before continuing.');
+                    return;
+                }
+                handleInteraction(hotspot.id);
+            });
+        });
+
+        function handleInteraction(objectId) {
+            const verb = gameState.currentVerb || 'examine';
+            showDialogue(getInteractionText(objectId, verb));
+        }
+
+        function getInteractionText(objectId, verb) {
+            const interactions = {
+                computer: {
+                    examine: "A trading terminal showing live market data. The screen displays EURUSD volatility warnings. There's a login prompt flashing.",
+                    use: () => {
+                        if (!gameState.flags.solvedTerminalPuzzle) {
+                            showPuzzle('terminal');
+                            return null;
+                        } else {
+                            return "The terminal displays: 'HIDDEN POSITION DETECTED: Long EUR 500M. Counterparty exposure exceeds limits. ALERT: Hedge missing!'";
+                        }
+                    },
+                    analyze: () => {
+                        if (gameState.flags.solvedTerminalPuzzle) {
+                            if (!gameState.flags.foundVolumeAnomaly) {
+                                gameState.flags.foundVolumeAnomaly = true;
+                                addInsight();
+                                addInventoryItem('Terminal Data');
+                                return "INSIGHT GAINED! The volume spike correlates with a massive unhedged position. Someone's betting big without protection. This violates risk limits!";
+                            }
+                            return "The data shows systemic exposure across multiple desks. This needs to be escalated.";
+                        }
+                        return "You need to access the terminal first to analyze the data.";
+                    },
+                    talk: "Computers don't talk back. Yet.",
+                    pick: "The terminal is bolted to the desk. And you'd look suspicious.",
+                    calculate: "Your mental math confirms it: the P&L exposure here could wipe out the quarter's earnings if EUR moves 2%."
+                },
+                trader: {
+                    examine: () => {
+                        if (gameState.flags.traderLeft) {
+                            return "The trader has left the floor. His desk is empty, but you can still see his coffee mug and some papers scattered about. He left in quite a hurry.";
+                        }
+                        return "A stressed-looking trader in a blue shirt and red tie. He's sweating despite the air conditioning. His eyes dart nervously between screens.";
+                    },
+                    talk: () => {
+                        if (gameState.flags.traderLeft) {
+                            return "The trader isn't here anymore. He left right after you spoke with him. Probably went to 'check with his manager' - or more likely, to cover his tracks.";
+                        }
+                        if (!gameState.flags.talkedToTrader) {
+                            gameState.flags.talkedToTrader = true;
+                            drawScene();
+                            return "TRADER: 'Who are you? Risk Management? Look, everything's fine! That spike on the chart? Just... normal market movement. Nothing to worry about. Now if you'll excuse me...' He turns away quickly.";
+                        } else if (gameState.flags.foundVolumeAnomaly) {
+                            return "TRADER: 'I don't know what you're talking about! That position is... it's approved! Probably. Check with my manager!' He looks panicked.";
+                        }
+                        return "TRADER: 'I'm busy. Very busy. Critical trades happening.' He's clearly hiding something.";
+                    },
+                    use: () => {
+                        if (gameState.flags.traderLeft) {
+                            return "He's not here. Can't use someone who fled the scene.";
+                        }
+                        return "You can't 'use' a person. Try talking to them.";
+                    },
+                    analyze: () => {
+                        if (gameState.flags.traderLeft) {
+                            return "The trader's sudden departure after questioning is highly suspicious. Classic flight behavior when caught in wrongdoing. His empty desk is evidence of consciousness of guilt.";
+                        }
+                        if (gameState.flags.examinedChart && gameState.flags.talkedToTrader) {
+                            return "His nervous behavior combined with the volatility spike suggests he's aware of a problem he's not reporting. Classic operational risk red flag.";
+                        }
+                        return "He seems nervous, but you need more information to assess the risk.";
+                    },
+                    pick: () => {
+                        if (gameState.flags.traderLeft) {
+                            return "He's already gone. Probably should have detained him when you had the chance, but kidnapping isn't in the risk management handbook.";
+                        }
+                        return "Kidnapping is not part of your risk management toolkit.";
+                    },
+                    calculate: () => {
+                        if (gameState.flags.traderLeft) {
+                            return "Flight risk assessment: 100%. Too late now - he's already left the building. Probability of finding him at his desk when auditors arrive: 0%.";
+                        }
+                        return "Based on his stress level, you calculate there's a 87% chance he's violated trading limits.";
+                    }
+                },
+                chart: {
+                    examine: () => {
+                        if (!gameState.flags.examinedChart) {
+                            gameState.flags.examinedChart = true;
+                            drawScene();
+                            return "A wall chart showing EUR/USD volatility over the past week. There's a massive spike in the last 24 hours - far beyond normal ranges. Someone circled it in red marker with '???' written next to it.";
+                        }
+                        return "Volatility spike of 300% in 24 hours. This should have triggered automatic risk alerts. Why didn't it?";
+                    },
+                    analyze: "The spike pattern suggests a large institutional position being unwound rapidly. Or built up recklessly.",
+                    use: "It's a paper chart on the wall. Not much you can 'use' it for beyond reading it.",
+                    talk: "The chart remains stoically silent about the impending crisis it depicts.",
+                    pick: "You could take it, but that would alert everyone you're investigating.",
+                    calculate: "VaR calculations show this volatility level puts several desks at risk of breaching capital requirements."
+                },
+                document: {
+                    examine: "A printed risk report dated yesterday. The header reads 'DAILY RISK SUMMARY - CONFIDENTIAL'. The document shows 'ALL CLEAR' in bright green text... but something feels off. There's a small red question mark in the corner, and the numbers look too perfect. Almost like someone doctored this report.",
+                    pick: () => {
+                        if (!gameState.flags.gotRiskReport) {
+                            gameState.flags.gotRiskReport = true;
+                            document.getElementById('document').classList.add('picked-up');
+                            addInsight();
+                            addInventoryItem('Doctored Report');
+                            drawScene();
+                            return "You discreetly pocket the risk report. Upon closer inspection, this is clearly falsified - the 'ALL CLEAR' status contradicts everything you're seeing on the floor. White-out marks are visible under certain angles. Someone's covering up the real numbers. This is evidence of fraud.";
+                        }
+                        return "You already took the doctored report.";
+                    },
+                    analyze: () => {
+                        if (gameState.flags.gotRiskReport) {
+                            return "Under scrutiny, the doctored report shows clear signs of manipulation: inconsistent fonts, correction fluid residue, and the 'ALL CLEAR' stamp applied over what appears to be breach warnings. Someone went to significant effort to make bad news look good.";
+                        }
+                        return "You need to pick it up and examine it more closely. Something about this 'ALL CLEAR' status doesn't match the chaos on the trading floor.";
+                    },
+                    use: "Pick it up first if you want to examine it properly. Those green numbers are suspicious.",
+                    talk: "The document silently lies to you in official-looking typeface. Classic paper trail deception.",
+                    calculate: "Risk assessment of this report's authenticity: 0%. Probability of deliberate falsification: 99.7%. Someone's trying very hard to hide losses behind fake 'ALL CLEAR' statements."
+                },
+                phone: {
+                    examine: "A desk phone with a blinking red light indicating voicemails. The display shows '7 URGENT MESSAGES'.",
+                    use: () => {
+                        if (gameState.inventory.includes('Doctored Report') && gameState.flags.foundVolumeAnomaly) {
+                            if (gameState.insights < 3) {
+                                addInsight();
+                                return "You call the Chief Risk Officer. 'We have a situation - unauthorized positions, missing controls, and potential fraud. I'm sending evidence now.' MISSION COMPLETE! You've identified interconnected risks across multiple domains!";
+                            }
+                            return "You've already escalated the issue. The CRO's team is investigating.";
+                        }
+                        return "You should gather more evidence before escalating. You need concrete proof of the risk exposure.";
+                    },
+                    talk: "You need to USE the phone to make a call.",
+                    pick: "The phone is attached to the desk with a security cable.",
+                    analyze: "7 urgent messages suggests people are trying to report problems that aren't being addressed. Communication breakdown.",
+                    calculate: "Response time metrics indicate a 6-hour delay in risk escalation. Unacceptable."
+                },
+                trashcan: {
+                    examine: "A gray metal trash can next to the desk leg. Some crumpled papers are visible sticking out of the top - looks like someone's been disposing of documents. Standard office equipment, but worth checking what's been discarded.",
+                    pick: "You're not going to carry around an entire trash can. But you could look through what's inside it...",
+                    use: () => {
+                        const randomTrash = [
+                            "You rummage through the trash. Candy wrappers, coffee cups, and some Post-it notes with doodles. Nothing useful for your investigation.",
+                            "Digging through garbage now? You find receipts from the cafeteria and some printer paper. Nothing incriminating here.",
+                            "The trash contains the usual office detritus - paper clips, torn envelopes, and what looks like someone's lunch from last week. Gross."
+                        ];
+                        return randomTrash[Math.floor(Math.random() * randomTrash.length)];
+                    },
+                    analyze: "A standard office trash can. Approximately 40% full. Contains discarded papers and office waste. The presence of financial documents in unsecured waste disposal could be a data security concern.",
+                    talk: "The trash can has nothing to say. It silently judges your life choices.",
+                    calculate: "Estimated contents: 60% paper waste, 30% food/beverage containers, 10% miscellaneous. Probability of finding smoking gun evidence in trash: Low but non-zero."
+                },
+                coffeemug: {
+                    examine: "A half-empty coffee mug with a faded 'World's Best Trader' inscription. The coffee looks like it's been here since last quarter. There's a lipstick stain on the rim.",
+                    pick: () => {
+                        if (!gameState.flags.pickedUpCoffee) {
+                            gameState.flags.pickedUpCoffee = true;
+                            document.getElementById('coffeemug').classList.add('picked-up');
+                            addInventoryItem('Stale Coffee');
+                            drawScene();
+                            return "You pick up the disgusting coffee mug. It could be... evidence of poor workplace hygiene? Or maybe you're just collecting garbage now. Focus on the actual investigation, detective.";
+                        }
+                        return "You already took that. Why did you take it in the first place?";
+                    },
+                    use: "What are you going to do, drink years-old coffee? Stay focused on the risk investigation.",
+                    talk: "Talking to inanimate objects is a sign you've been working in finance too long.",
+                    analyze: "Analysis: This is a coffee mug. It contains cold coffee. It's not relevant to market risk. Stop wasting time.",
+                    calculate: "Caffeine content: Irrelevant. Risk exposure from this mug: Zero. Your priority management: Questionable."
+                },
+                stapler: {
+                    examine: "A red Swingline stapler. Someone's been watching too much Office Space. It's got a few staples left in it.",
+                    pick: () => {
+                        if (!gameState.flags.pickedUpStapler) {
+                            gameState.flags.pickedUpStapler = true;
+                            document.getElementById('stapler').classList.add('picked-up');
+                            addInventoryItem('Red Stapler');
+                            drawScene();
+                            return "You pocket the stapler. Sure, it could be used to... staple things? But this is a risk investigation, not an office supply heist. Try to stay on task.";
+                        }
+                        return "The stapler is already weighing down your pocket. Literally and metaphorically.";
+                    },
+                    use: "You could staple some documents together if you had documents that needed stapling. You don't. Get back to work.",
+                    talk: "The stapler maintains a professional silence, unlike you apparently.",
+                    analyze: "It's a stapler. Red. Swingline brand. Current relevance to systemic risk exposure: 0%. Please recalibrate your priorities.",
+                    calculate: "Staples per minute: 15. Value added to investigation: 0. Time wasted: Increasing."
+                },
+                pen: {
+                    examine: "A blue ballpoint pen with bite marks on the cap. Someone's been stress-chewing. The ink is probably dried out.",
+                    pick: () => {
+                        if (!gameState.flags.pickedUpPen) {
+                            gameState.flags.pickedUpPen = true;
+                            document.getElementById('pen').classList.add('picked-up');
+                            addInventoryItem('Chewed Pen');
+                            drawScene();
+                            return "You take the pen. Yes, every detective needs a pen to... write things down? Except this is a digital investigation and you're just hoarding random office supplies at this point.";
+                        }
+                        return "One pen is enough. Actually, zero pens would have been enough.";
+                    },
+                    use: "The pen doesn't work. Even if it did, what would you write? 'Note to self: Stop picking up random items'?",
+                    talk: "The pen is mightier than the sword, but it's useless for uncovering trading fraud.",
+                    analyze: "Blue ink. Plastic casing. Teeth marks suggesting high stress levels. Still not a risk indicator you should care about right now.",
+                    calculate: "Probability this pen helps solve the case: 0.001%. Probability you're procrastinating: 99.999%."
+                },
+                postit: {
+                    examine: "A stack of bright yellow Post-it notes. About half the stack remains. Perfect for leaving passive-aggressive notes to coworkers.",
+                    pick: () => {
+                        if (!gameState.flags.pickedUpPostit) {
+                            gameState.flags.pickedUpPostit = true;
+                            document.getElementById('postit').classList.add('picked-up');
+                            addInventoryItem('Post-it Notes');
+                            drawScene();
+                            return "You grab the Post-its. They could be useful for... leaving reminder notes? Writing clues? Or just cluttering your inventory with office supplies while millions in risk exposure goes unaddressed. Your call.";
+                        }
+                        return "You have enough sticky notes. You have enough of everything that doesn't matter.";
+                    },
+                    use: "You could write yourself a note: 'Focus on actual evidence.' There, I saved you the trouble.",
+                    talk: "Post-it notes are for communication, but they require actual messages. Try the phone instead.",
+                    analyze: "3M brand. Standard 3x3 inch format. Adhesive strength: Moderate. Relevance to financial crime: Please stop.",
+                    calculate: "Sheets remaining: ~50. Useful applications in this investigation: 0. Please redirect your attention to actual risks."
+                },
+                calculator: {
+                    examine: "A basic calculator with a solar panel. The display shows '58008' - someone's been amusing themselves. Classic.",
+                    pick: () => {
+                        if (!gameState.flags.pickedUpCalculator) {
+                            gameState.flags.pickedUpCalculator = true;
+                            document.getElementById('calculator').classList.add('picked-up');
+                            addInventoryItem('Calculator');
+                            drawScene();
+                            return "You take the calculator. At least this is vaguely finance-related? Though you realize the trading terminal has computational power that makes this toy irrelevant. But sure, keep collecting trinkets.";
+                        }
+                        return "The calculator is already in your possession, adding nothing to your investigative capabilities.";
+                    },
+                    use: "You punch in some numbers. The calculator dutifully shows results. This doesn't help you uncover the trading scheme. The computer terminal might, though.",
+                    talk: "01001000 01101001. That's 'Hi' in binary. The calculator doesn't care. Neither should you right now.",
+                    analyze: "Solar-powered. Basic arithmetic functions. Current utility in complex risk analysis: Minimal. The trading terminal has actual risk data.",
+                    calculate: "Calculation capacity: Addition, subtraction, multiplication, division. Risk modeling capacity: Zero. Strategic value: Please focus elsewhere."
+                }
+            };
+
+            const response = interactions[objectId]?.[verb];
+            if (typeof response === 'function') {
+                return response();
+            }
+            return response || `You can't ${verb} that.`;
+        }
+
+        function showDialogue(text) {
+            if (!text) return;
+            const box = document.getElementById('dialogue-box');
+            const textContainer = document.getElementById('dialogue-text');
+            textContainer.textContent = text;
+            box.classList.add('active');
+            gameState.dialogueOpen = true;
+        }
+
+        function closeDialogue() {
+            const box = document.getElementById('dialogue-box');
+            box.classList.remove('active');
+            const wasOpen = gameState.dialogueOpen;
+            gameState.dialogueOpen = false;
+            
+            if (gameState.flags.talkedToTrader && !gameState.flags.traderLeft) {
+                gameState.flags.traderLeft = true;
+                const traderHotspot = document.getElementById('trader');
+                if (traderHotspot) {
+                    traderHotspot.style.display = 'none';
+                }
+                drawScene();
+            }
+
+            if (wasOpen && gameState.flags.endingModalPending && !gameState.flags.endingModalShown) {
+                showEndingModal();
+            }
+        }
+
+        function updateStatusText(text) {
+            document.getElementById('action-text').textContent = text;
+        }
+
+        function drawItemIcon(item, canvas) {
+            const ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            ctx.clearRect(0, 0, 32, 32);
+            
+            switch(item) {
+                case 'Risk Report':
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(4, 4, 24, 24);
+                    ctx.strokeStyle = '#cccccc';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(4, 4, 24, 24);
+                    ctx.strokeStyle = '#666666';
+                    for (let i = 0; i < 4; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(6, 8 + i * 4);
+                        ctx.lineTo(26, 8 + i * 4);
+                        ctx.stroke();
+                    }
+                    ctx.fillStyle = '#cc0000';
+                    ctx.font = 'bold 5px monospace';
+                    ctx.fillText('RISK', 8, 13);
+                    ctx.fillText('REPORT', 7, 18);
+                    break;
+                    
+                case 'Terminal Data':
+                    ctx.fillStyle = '#1a1a1a';
+                    ctx.fillRect(6, 6, 20, 20);
+                    ctx.fillStyle = '#003300';
+                    ctx.fillRect(8, 8, 16, 16);
+                    ctx.fillStyle = '#00ff00';
+                    ctx.font = 'bold 5px monospace';
+                    ctx.fillText('DATA', 10, 16);
+                    ctx.fillText('EUR', 11, 21);
+                    break;
+                    
+                case 'Stale Coffee':
+                    const mugGrad = ctx.createLinearGradient(8, 6, 24, 22);
+                    mugGrad.addColorStop(0, '#ffffff');
+                    mugGrad.addColorStop(1, '#e0e0e0');
+                    ctx.fillStyle = mugGrad;
+                    ctx.fillRect(8, 6, 16, 18);
+                    const coffeeGrad = ctx.createLinearGradient(10, 8, 22, 20);
+                    coffeeGrad.addColorStop(0, '#6a4f3a');
+                    coffeeGrad.addColorStop(1, '#4a3020');
+                    ctx.fillStyle = coffeeGrad;
+                    ctx.fillRect(10, 10, 12, 12);
+                    ctx.strokeStyle = '#d0d0d0';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(25, 15, 4, -Math.PI/2, Math.PI/2);
+                    ctx.stroke();
+                    break;
+                    
+                case 'Red Stapler':
+                    const staplerTopGrad = ctx.createLinearGradient(6, 12, 26, 16);
+                    staplerTopGrad.addColorStop(0, '#dd0000');
+                    staplerTopGrad.addColorStop(1, '#aa0000');
+                    ctx.fillStyle = staplerTopGrad;
+                    ctx.fillRect(6, 12, 20, 5);
+                    ctx.fillStyle = '#ff5555';
+                    ctx.fillRect(7, 13, 16, 1);
+                    const staplerBaseGrad = ctx.createLinearGradient(6, 17, 26, 23);
+                    staplerBaseGrad.addColorStop(0, '#3a3a3a');
+                    staplerBaseGrad.addColorStop(1, '#1a1a1a');
+                    ctx.fillStyle = staplerBaseGrad;
+                    ctx.fillRect(6, 17, 20, 6);
+                    ctx.fillStyle = '#888888';
+                    ctx.fillRect(12, 15, 2, 5);
+                    ctx.fillRect(20, 15, 2, 5);
+                    break;
+                    
+                case 'Chewed Pen':
+                    const penGrad = ctx.createLinearGradient(12, 4, 20, 28);
+                    penGrad.addColorStop(0, '#0088dd');
+                    penGrad.addColorStop(1, '#0055aa');
+                    ctx.fillStyle = penGrad;
+                    ctx.fillRect(14, 6, 4, 20);
+                    ctx.fillStyle = '#666666';
+                    ctx.fillRect(13, 10, 1, 8);
+                    ctx.fillStyle = '#1a1a1a';
+                    ctx.fillRect(14, 26, 4, 3);
+                    const capGrad = ctx.createLinearGradient(14, 6, 18, 10);
+                    capGrad.addColorStop(0, '#ffdd00');
+                    capGrad.addColorStop(1, '#ddaa00');
+                    ctx.fillStyle = capGrad;
+                    ctx.fillRect(14, 6, 4, 3);
+                    break;
+                    
+                case 'Post-it Notes':
+                    ctx.fillStyle = '#ffee00';
+                    ctx.fillRect(9, 11, 14, 13);
+                    ctx.fillStyle = '#ffff33';
+                    ctx.fillRect(8, 10, 14, 13);
+                    const postitGrad = ctx.createLinearGradient(8, 8, 22, 22);
+                    postitGrad.addColorStop(0, '#ffff66');
+                    postitGrad.addColorStop(1, '#ffff00');
+                    ctx.fillStyle = postitGrad;
+                    ctx.fillRect(8, 8, 14, 13);
+                    ctx.fillStyle = '#ffdd00';
+                    ctx.fillRect(8, 8, 14, 2);
+                    ctx.strokeStyle = '#0066cc';
+                    ctx.lineWidth = 1;
+                    for (let i = 0; i < 3; i++) {
+                        ctx.beginPath();
+                        ctx.moveTo(10, 12 + i * 3);
+                        ctx.lineTo(20, 12 + i * 3);
+                        ctx.stroke();
+                    }
+                    break;
+                    
+                case 'Calculator':
+                    const calcGrad = ctx.createLinearGradient(10, 6, 22, 26);
+                    calcGrad.addColorStop(0, '#2a2a2a');
+                    calcGrad.addColorStop(1, '#0a0a0a');
+                    ctx.fillStyle = calcGrad;
+                    ctx.fillRect(10, 6, 12, 20);
+                    ctx.strokeStyle = '#1a1a1a';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(10, 6, 12, 20);
+                    ctx.fillStyle = '#003300';
+                    ctx.fillRect(11, 8, 10, 6);
+                    ctx.fillStyle = '#00ff00';
+                    ctx.font = 'bold 5px monospace';
+                    ctx.fillText('58008', 12, 13);
+                    for (let i = 0; i < 3; i++) {
+                        for (let j = 0; j < 3; j++) {
+                            ctx.fillStyle = '#555555';
+                            ctx.fillRect(12 + j * 3, 16 + i * 3, 2, 2);
+                        }
+                    }
+                    break;
+            }
+        }
+        
+        function addInventoryItem(item) {
+            if (!gameState.inventory.includes(item)) {
+                gameState.inventory.push(item);
+                const inventoryBar = document.getElementById('inventory-bar');
+                const itemElement = document.createElement('div');
+                itemElement.className = 'inventory-item';
+                
+                const iconCanvas = document.createElement('canvas');
+                iconCanvas.width = 32;
+                iconCanvas.height = 32;
+                drawItemIcon(item, iconCanvas);
+                itemElement.appendChild(iconCanvas);
+                
+                const textLabel = document.createElement('div');
+                textLabel.textContent = item;
+                
+                const uselessItems = ['Stale Coffee', 'Red Stapler', 'Chewed Pen', 'Post-it Notes', 'Calculator'];
+                if (uselessItems.includes(item)) {
+                    textLabel.style.color = '#888';
+                    itemElement.style.borderColor = '#333';
+                } else {
+                    textLabel.style.color = '#fff';
+                }
+                
+                itemElement.appendChild(textLabel);
+                
+                itemElement.onclick = () => {
+                    if (gameState.dialogueOpen) return;
+                    document.querySelectorAll('.inventory-item').forEach(i => i.classList.remove('selected'));
+                    itemElement.classList.add('selected');
+                    
+                    if (uselessItems.includes(item)) {
+                        const messages = [
+                            `You're holding: ${item}. Why did you pick this up again? It's not helping anyone.`,
+                            `${item} selected. This has zero investigative value. Consider focusing on actual evidence.`,
+                            `Examining ${item}... Still useless. Your inventory management skills need work.`,
+                            `${item} in hand. A momento of your poor decision-making. Try the actual evidence instead.`,
+                            `You selected ${item}. The risk exposure isn't hiding in office supplies, friend.`
+                        ];
+                        showDialogue(messages[Math.floor(Math.random() * messages.length)]);
+                    } else {
+                        showDialogue(`You're holding: ${item}. Use it on something or examine it.`);
+                    }
+                };
+                inventoryBar.appendChild(itemElement);
+            }
+        }
+
+        function addInsight() {
+            gameState.insights++;
+            document.getElementById('insights-count').textContent = gameState.insights;
+            if (gameState.insights === 3) {
+                gameState.flags.endingModalPending = true;
+                if (!gameState.dialogueOpen) {
+                    setTimeout(() => {
+                        showDialogue("🎯 ALL RISK INSIGHTS COLLECTED! You've uncovered a major risk management failure. Use the phone to escalate this to the CRO!");
+                    }, 100);
+                }
+            }
+        }
+
+        function showPuzzle(type) {
+            if (gameState.dialogueOpen) return;
+            if (gameState.isLockedOut) {
+                showDialogue('⚠️ TERMINAL LOCKED. Too many failed attempts. Please wait for the security timeout to expire.');
+                return;
+            }
+
+            const overlay = document.getElementById('puzzle-overlay');
+            const puzzleText = document.getElementById('puzzle-text');
+            const puzzleOptions = document.getElementById('puzzle-options');
+            
+            overlay.classList.add('active');
+            
+            if (type === 'terminal') {
+                const attemptsLeft = 2 - gameState.passwordAttempts;
+                puzzleText.innerHTML = `
+                    <p style="margin-bottom: 10px;">LOGIN REQUIRED</p>
+                    <p style="font-size: 12px; color: #888; margin-bottom: 10px;">
+                        The terminal is password protected. Based on the sticky note partially visible under the keyboard, 
+                        which reads "VaR_95_...", what's the likely password?
+                    </p>
+                    <p style="font-size: 11px; color: #ff9900; margin-bottom: 15px;">
+                        ⚠️ Attempts remaining: ${attemptsLeft}/2 (Terminal will lock after 2 failed attempts)
+                    </p>
+                `;
+                
+                puzzleOptions.innerHTML = `
+                    <div class="puzzle-option" onclick="checkAnswer('wrong1')">
+                        A) VaR_95_TRADING
+                    </div>
+                    <div class="puzzle-option" onclick="checkAnswer('wrong2')">
+                        B) VaR_95_PASSWORD
+                    </div>
+                    <div class="puzzle-option" onclick="checkAnswer('correct')">
+                        C) VaR_95_CONFIDENCE
+                    </div>
+                    <div class="puzzle-option" onclick="checkAnswer('wrong3')">
+                        D) VaR_95_RISK2024
+                    </div>
+                `;
+            }
+        }
+
+        function checkAnswer(answer) {
+            if (answer === 'correct') {
+                gameState.flags.solvedTerminalPuzzle = true;
+                closePuzzle();
+                setTimeout(() => {
+                    showDialogue("✓ ACCESS GRANTED! The terminal unlocks. You can now analyze the trading data. The screen fills with red alerts about position limits...");
+                }, 100);
+            } else {
+                gameState.passwordAttempts++;
+                
+                if (gameState.passwordAttempts >= 2) {
+                    gameState.isLockedOut = true;
+                    const puzzleText = document.getElementById('puzzle-text');
+                    puzzleText.innerHTML = `
+                        <p style="color: #ff0000; font-size: 18px; margin-bottom: 15px;">⚠️ TERMINAL LOCKED</p>
+                        <p style="font-size: 13px; margin-bottom: 10px;">
+                            Too many failed login attempts. Security protocol activated.
+                        </p>
+                        <div class="lockout-timer" id="lockout-timer">Lockout expires in: 10 seconds</div>
+                    `;
+                    document.getElementById('puzzle-options').innerHTML = '';
+                    
+                    let countdown = 10;
+                    const timerInterval = setInterval(() => {
+                        countdown--;
+                        const timerElement = document.getElementById('lockout-timer');
+                        if (timerElement) {
+                            timerElement.textContent = `Lockout expires in: ${countdown} seconds`;
+                        }
+                        
+                        if (countdown <= 0) {
+                            clearInterval(timerInterval);
+                            gameState.isLockedOut = false;
+                            gameState.passwordAttempts = 0;
+                            closePuzzle();
+                            setTimeout(() => {
+                                showDialogue("🔓 Security lockout expired. You may attempt to access the terminal again.");
+                            }, 100);
+                        }
+                    }, 1000);
+                } else {
+                    const attemptsLeft = 2 - gameState.passwordAttempts;
+                    const puzzleText = document.getElementById('puzzle-text');
+                    puzzleText.innerHTML = `
+                        <p style="margin-bottom: 10px;">LOGIN REQUIRED</p>
+                        <p style="font-size: 12px; color: #888; margin-bottom: 10px;">
+                            The terminal is password protected. Based on the sticky note partially visible under the keyboard, 
+                            which reads "VaR_95_...", what's the likely password?
+                        </p>
+                        <p style="font-size: 13px; color: #ff0000; margin-bottom: 10px; font-weight: bold;">
+                            ✗ INCORRECT PASSWORD
+                        </p>
+                        <p style="font-size: 11px; color: #ff9900; margin-bottom: 15px;">
+                            ⚠️ Attempts remaining: ${attemptsLeft}/2 (Terminal will lock after ${attemptsLeft} more failed ${attemptsLeft === 1 ? 'attempt' : 'attempts'})
+                        </p>
+                    `;
+                }
+            }
+        }
+
+        function closePuzzle() {
+            document.getElementById('puzzle-overlay').classList.remove('active');
+        }
+
+        function toggleHelp() {
+            const helpOverlay = document.getElementById('help-overlay');
+            if (helpOverlay.classList.contains('active')) {
+                helpOverlay.classList.remove('active');
+            } else {
+                helpOverlay.classList.add('active');
+            }
+        }
+
+        function switchHelpTab(tabName) {
+            document.querySelectorAll('.help-tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.help-tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+        }
+
+        function showRestartModal() {
+            document.getElementById('restart-modal').classList.add('active');
+        }
+
+        function closeRestartModal() {
+            document.getElementById('restart-modal').classList.remove('active');
+        }
+
+        function restartFromEnding() {
+            closeEndingModal();
+            confirmRestart();
+        }
+
+        function confirmRestart() {
+            gameState.currentVerb = null;
+            gameState.inventory = [];
+            gameState.insights = 0;
+            gameState.dialogueOpen = false;
+            gameState.passwordAttempts = 0;
+            gameState.isLockedOut = false;
+            gameState.flags = {
+                talkedToTrader: false,
+                traderLeft: false,
+                examinedChart: false,
+                foundVolumeAnomaly: false,
+                solvedTerminalPuzzle: false,
+                gotRiskReport: false,
+                pickedUpCoffee: false,
+                pickedUpStapler: false,
+                pickedUpPen: false,
+                pickedUpPostit: false,
+                pickedUpCalculator: false,
+                endingModalPending: false,
+                endingModalShown: false
+            };
+            
+            const inventoryBar = document.getElementById('inventory-bar');
+            const inventoryItems = inventoryBar.querySelectorAll('.inventory-item');
+            inventoryItems.forEach(item => item.remove());
+            
+            document.getElementById('insights-count').textContent = '0';
+            
+            document.querySelectorAll('.verb-button').forEach(b => b.classList.remove('selected'));
+            
+            document.querySelectorAll('.hotspot').forEach(hotspot => {
+                hotspot.classList.remove('picked-up');
+                hotspot.style.display = '';
+            });
+            
+            closeRestartModal();
+            closeDialogue();
+            closePuzzle();
+            closeEndingModal();
+            const helpOverlay = document.getElementById('help-overlay');
+            helpOverlay.classList.remove('active');
+            
+            drawScene();
+            
+            updateStatusText('What do you want to do?');
+            
+            setTimeout(() => {
+                showDialogue("You're investigating suspicious trading activity. Look around the trading floor for clues. The chart on the wall might be a good place to start...");
+            }, 500);
+        }
+
+        function clearEndingSpeechSequence() {
+            endingSpeechTimeouts.forEach(timeoutId => clearTimeout(timeoutId));
+            endingSpeechTimeouts = [];
+            if (endingSpeechLoopTimeout) {
+                clearTimeout(endingSpeechLoopTimeout);
+                endingSpeechLoopTimeout = null;
+            }
+        }
+
+        function startEndingSpeechSequence() {
+            const modal = document.getElementById('ending-modal');
+            if (!modal || !modal.classList.contains('active')) {
+                return;
+            }
+
+            const bubble = document.getElementById('ending-speech-bubble');
+            if (!bubble) {
+                return;
+            }
+
+            clearEndingSpeechSequence();
+            bubble.innerHTML = '';
+
+            const lineDelay = 1100;
+            const startDelay = 200;
+            endingSpeechLines.forEach((line, index) => {
+                const timeoutId = setTimeout(() => {
+                    const lineEl = document.createElement('div');
+                    lineEl.className = 'speech-line';
+                    lineEl.textContent = `"${line}"`;
+                    bubble.appendChild(lineEl);
+                    requestAnimationFrame(() => lineEl.classList.add('visible'));
+                }, startDelay + index * lineDelay);
+                endingSpeechTimeouts.push(timeoutId);
+            });
+
+            endingSpeechLoopTimeout = setTimeout(() => {
+                startEndingSpeechSequence();
+            }, endingSpeechLines.length * lineDelay + startDelay + 2200);
+        }
+
+        function showEndingModal() {
+            gameState.flags.endingModalShown = true;
+            gameState.flags.endingModalPending = false;
+            const modal = document.getElementById('ending-modal');
+            modal.classList.add('active');
+            setTimeout(() => startEndingSpeechSequence(), 120);
+        }
+
+        function closeEndingModal() {
+            clearEndingSpeechSequence();
+            document.getElementById('ending-modal').classList.remove('active');
+            const bubble = document.getElementById('ending-speech-bubble');
+            if (bubble) {
+                bubble.innerHTML = '';
+            }
+        }
+
+        document.getElementById('game-canvas').addEventListener('click', () => {
+            if (gameState.dialogueOpen) return;
+            document.querySelectorAll('.verb-button').forEach(b => b.classList.remove('selected'));
+            gameState.currentVerb = null;
+            updateStatusText('What do you want to do?');
+        });
+
+        setTimeout(() => {
+            showDialogue("You're investigating suspicious trading activity. Look around the trading floor for clues. The chart on the wall might be a good place to start...");
+        }, 1000);
+    </script>
+</body>
+</html>
